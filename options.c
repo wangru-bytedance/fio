@@ -3862,6 +3862,17 @@ struct fio_option fio_options[FIO_MAX_OPTS] = {
 		.group	= FIO_OPT_G_IOLOG,
 	},
 	{
+		.name	= "replay_zbd_reset",
+		.lname	= "Reset zones during replay",
+		.type	= FIO_OPT_BOOL,
+		.off1	= offsetof(struct thread_options, replay_zbd_reset),
+		.def	= "0",
+		.parent	= "read_iolog",
+		.help	= "Reset non-empty zones before replaying writes at zone start",
+		.category = FIO_OPT_C_IO,
+		.group	= FIO_OPT_G_IOLOG,
+	},
+	{
 		.name	= "merge_blktrace_file",
 		.lname	= "Merged blktrace output filename",
 		.type	= FIO_OPT_STR_STORE,

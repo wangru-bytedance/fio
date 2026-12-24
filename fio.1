@@ -3609,6 +3609,24 @@ be, for instance, eliminating the writes in the trace. Or not replaying the
 trims/discards, if you are redirecting to a device that doesn't support them.
 This option takes a comma separated list of read, write, trim, sync.
 .TP
+.BI replay_zbd_reset \fR=\fPbool
+With \fBread_iolog\fR and \fBzonemode=zbd\fR, reset a non-empty sequential
+zone before replaying a write at its start. Defaults to false. The target must
+support zone reports and resets. Zone information is queried before replay
+starts and cached per file. Queued writes and successful resets update the
+cached write pointers; normal replay does not query zone conditions again. Before
+resetting a zone, fio waits for this job's outstanding I/O to complete.
+Conventional and empty zones are not reset. Successful resets are counted
+in the `zone resets' statistic.
+.P
+Read and write offsets and lengths from the trace are preserved. Writes away
+from a zone start must already follow the device write pointer. Use direct I/O
+and \fBio_submit_mode=inline\fR, and assign each zone to a single replay job.
+There must be no external writers or zone management.
+With \fBread_iolog_chunked\fR, declare all targets in the initial chunk, or use
+\fBreplay_redirect\fR to select one target.
+Resets discard the previous contents of the zone and add time to the replay.
+.TP
 .BI thread
 Fio defaults to creating jobs by using fork, however if this option is
 given, fio will create jobs by using POSIX Threads' function

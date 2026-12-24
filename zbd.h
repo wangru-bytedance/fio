@@ -101,6 +101,7 @@ struct zoned_block_device_info {
 };
 
 int zbd_init_files(struct thread_data *td);
+int zbd_replay_init(struct thread_data *td);
 void zbd_recalc_options_with_zone_granularity(struct thread_data *td);
 int zbd_setup_files(struct thread_data *td);
 void zbd_free_zone_info(struct fio_file *f);
@@ -110,6 +111,7 @@ void setup_zbd_zone_mode(struct thread_data *td, struct io_u *io_u);
 enum fio_ddir zbd_adjust_ddir(struct thread_data *td, struct io_u *io_u,
 			      enum fio_ddir ddir);
 enum io_u_action zbd_adjust_block(struct thread_data *td, struct io_u *io_u);
+int zbd_replay_reset_wp(struct thread_data *td, struct io_u *io_u);
 char *zbd_write_status(const struct thread_stat *ts);
 int zbd_do_io_u_trim(struct thread_data *td, struct io_u *io_u);
 void zbd_log_err(const struct thread_data *td, const struct io_u *io_u);

@@ -1951,6 +1951,15 @@ struct io_u *get_io_u(struct thread_data *td)
 	if (td->flags & TD_F_READ_IOLOG) {
 		if (read_iolog_get(td, io_u))
 			goto err_put;
+		if (td->o.replay_zbd_reset &&
+		    td->o.zone_mode == ZONE_MODE_ZBD &&
+		    (io_u->ddir == DDIR_WRITE || io_u->ddir == DDIR_TRIM)) {
+			ret = zbd_replay_reset_wp(td, io_u);
+			if (ret < 0) {
+				td_verror(td, -ret, "replay zone reset");
+				goto err_put;
+			}
+		}
 	} else if (set_io_u_file(td, io_u)) {
 		ret = -EBUSY;
 		dprint(FD_IO, "io_u %p, setting file failed\n", io_u);

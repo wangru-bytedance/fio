@@ -297,6 +297,7 @@ static int __zbd_reset_zone(struct thread_data *td, struct fio_file *f,
 	}
 
 	z->wp = z->start;
+	z->cond = ZBD_ZONE_COND_EMPTY;
 
 	td->ts.nr_zone_resets++;
 
@@ -1180,6 +1181,31 @@ int zbd_init_files(struct thread_data *td)
 	return 0;
 }
 
+/*
+ * Iolog replaces the file list after fork. Build private replay caches once
+ * the initial trace entries and the I/O engine have been initialized.
+ */
+int zbd_replay_init(struct thread_data *td)
+{
+	struct fio_file *f;
+	int i, ret;
+
+	for_each_file(td, f, i) {
+		if (td_io_get_file_size(td, f))
+			return 1;
+		ret = zbd_create_zone_info(td, f);
+		if (ret) {
+			td_verror(td, -ret, "replay zone initialization");
+			return 1;
+		}
+		f->io_size = f->real_file_size;
+		f->min_zone = 0;
+		f->max_zone = f->zbd_info->nr_zones;
+	}
+	td->ts.count_zone_resets = 1;
+	return 0;
+}
+
 void zbd_recalc_options_with_zone_granularity(struct thread_data *td)
 {
 	struct fio_file *f;
@@ -1416,7 +1442,7 @@ void zbd_file_reset(struct thread_data *td, struct fio_file *f)
 	struct fio_zone_info *zb, *ze;
 	bool verify_data_left = false;
 
-	if (!f->zbd_info || !td_write(td))
+	if (!f->zbd_info || !td_write(td) || (td->flags & TD_F_READ_IOLOG))
 		return;
 
 	zb = zbd_get_zone(f, f->min_zone);
@@ -1958,6 +1984,51 @@ static void zbd_put_io(struct thread_data *td, const struct io_u *io_u)
 	}
 
 	zone_unlock(z);
+}
+
+/* Keep trace offsets and use the normal queue callbacks to maintain the WP. */
+int zbd_replay_reset_wp(struct thread_data *td, struct io_u *io_u)
+{
+	struct fio_file *f = io_u->file;
+	struct fio_zone_info *z;
+	int ret;
+
+	if (!f->zbd_info) {
+		log_err("replay_zbd_reset: declare all targets in the initial iolog chunk\n");
+		return -EINVAL;
+	}
+
+	z = zbd_offset_to_zone(f, io_u->offset);
+	if (!z->has_wp)
+		return 0;
+
+	zone_lock(td, f, z);
+	if (io_u->ddir == DDIR_TRIM) {
+		ret = io_u_quiesce(td);
+		if (ret < 0)
+			goto err;
+	}
+	if (io_u->ddir == DDIR_WRITE && io_u->offset == z->start &&
+	    (z->wp != z->start || z->cond != ZBD_ZONE_COND_EMPTY)) {
+		ret = io_u_quiesce(td);
+		if (ret < 0)
+			goto err;
+		ret = zbd_reset_wp(td, f, z->start, zbd_zone_end(z) - z->start);
+		if (ret < 0)
+			goto err;
+		z->wp = z->start;
+		z->cond = ZBD_ZONE_COND_EMPTY;
+		td->ts.nr_zone_resets++;
+	}
+
+	io_u->zbd_queue_io = zbd_queue_io;
+	io_u->zbd_put_io = zbd_put_io;
+	if (io_u->ddir == DDIR_WRITE)
+		z->writes_in_flight++;
+	return 0;
+err:
+	zone_unlock(z);
+	return ret;
 }
 
 /*

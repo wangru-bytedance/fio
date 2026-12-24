@@ -54,6 +54,7 @@
 #include "pshared.h"
 #include "zone-dist.h"
 #include "fio_time.h"
+#include "zbd.h"
 
 static struct fio_sem *startup_sem;
 static struct flist_head *cgroup_list;
@@ -2133,6 +2134,10 @@ static void *thread_main(void *data)
 	}
 
 	if (td_io_init(td))
+		goto err;
+
+	if (o->replay_zbd_reset && o->zone_mode == ZONE_MODE_ZBD &&
+	    (td->flags & TD_F_READ_IOLOG) && zbd_replay_init(td))
 		goto err;
 
 	if (td_ioengine_flagged(td, FIO_SYNCIO) && td->o.iodepth > 1 && td->o.io_submit_mode != IO_MODE_OFFLOAD) {

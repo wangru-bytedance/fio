@@ -3892,6 +3892,27 @@ I/O replay
 	a device that doesn't support them. This option takes a comma
 	separated list of read, write, trim, sync.
 
+.. option:: replay_zbd_reset=bool
+
+	With :option:`read_iolog` and :option:`zonemode` =zbd, reset a non-empty
+	sequential zone before replaying a write at its start. Defaults to false.
+	The target must support zone reports and resets. Zone information is
+	queried before replay starts and cached per file. Queued writes and
+	successful resets update the cached write pointers; normal replay does
+	not query zone conditions again. Before resetting a zone, fio waits for
+	this job's outstanding I/O to complete. Conventional and empty zones
+	are not reset. Successful resets are counted in the ``zone resets``
+	statistic.
+
+	Read and write offsets and lengths from the trace are preserved. Writes
+	away from a zone start must already follow the device write pointer.
+	Use direct I/O, :option:`io_submit_mode` =inline, and assign each zone to
+	a single replay job with no external writers or zone management.
+	With :option:`read_iolog_chunked`, declare all targets in the initial
+	chunk, or use :option:`replay_redirect` to select one target.
+	Resets discard the previous contents of the zone and add time to the
+	replay.
+
 
 Threads, processes and job synchronization
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
